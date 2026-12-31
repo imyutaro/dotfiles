@@ -1,0 +1,7 @@
+# Added by sakana install
+export PATH="$HOME/.local/bin:$PATH"
+if [ -z "$SAKANAAI_API_KEY" ]; then
+  export SAKANAAI_API_KEY="$(security find-generic-password -a "$USER" -s "SAKANAAI_API_KEY" -w 2>/dev/null)"
+fi
+
+eval "$(mise activate zsh)"
