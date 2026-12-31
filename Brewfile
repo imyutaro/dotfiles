@@ -1,7 +1,11 @@
 # Manage your dotfiles across multiple diverse machines, securely
 brew "chezmoi"
+# Modern, maintained replacement for ls
+brew "eza"
 # Polyglot runtime manager (asdf rust clone)
 brew "mise"
+# Display directories as trees (with optional color/HTML output)
+brew "tree"
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # Keyboard customiser

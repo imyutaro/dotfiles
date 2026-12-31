@@ -1,3 +1,14 @@
 [tools]
-gh = "latest"
+# Languages & package managers
+go = "latest"
+rust = "latest"
 uv = "latest"
+
+# CLI tools
+bat = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+jq = "latest"
+ripgrep = "latest"
+zoxide = "latest"
