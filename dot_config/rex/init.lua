@@ -29,9 +29,12 @@ local function find_current_window_id(ctx, view)
   return view.active_window_id
 end
 
-local function remember_current_window(ctx)
+local function remember_current_window(ctx, only_if_multiple)
   local view = rex.session.view{}
   if not view then return nil end
+  if only_if_multiple and (not view.windows or #view.windows <= 1) then
+    return view
+  end
   local sid = ctx.session_id or view.session_id
   local cur = find_current_window_id(ctx, view)
   if sid and cur then
@@ -45,13 +48,13 @@ rex.action{
   title = "Tmux: Last Tab",
   run   = function(ctx)
     local view = rex.session.view{}
-    if not view then return end
+    if not view or not view.windows or #view.windows <= 1 then return end
     local sid = ctx.session_id or view.session_id
     local cur = find_current_window_id(ctx, view)
     local prev = sid and last_window_by_session[sid] or nil
 
     local prev_index = nil
-    if prev and prev ~= cur and view.windows then
+    if prev and prev ~= cur then
       for i, w in ipairs(view.windows) do
         if w.window_id == prev then
           prev_index = i
@@ -60,13 +63,12 @@ rex.action{
       end
     end
 
+    -- Strictly switch tabs only (never fall back to pane-level navigation)
     if prev_index then
       if sid and cur then
         last_window_by_session[sid] = cur
       end
       rex.client.queue("client.tab.goto", { index = prev_index })
-    else
-      rex.client.queue("client.navigate.back")
     end
   end,
 }
@@ -75,7 +77,7 @@ rex.action{
   name  = "tmux_tab_new",
   title = "Tmux: New Tab",
   run   = function(ctx)
-    remember_current_window(ctx)
+    remember_current_window(ctx, false)
     rex.client.queue("client.tab.new")
   end,
 }
@@ -84,7 +86,7 @@ rex.action{
   name  = "tmux_tab_next",
   title = "Tmux: Next Tab",
   run   = function(ctx)
-    remember_current_window(ctx)
+    remember_current_window(ctx, true)
     rex.client.queue("client.tab.next")
   end,
 }
@@ -93,7 +95,7 @@ rex.action{
   name  = "tmux_tab_previous",
   title = "Tmux: Previous Tab",
   run   = function(ctx)
-    remember_current_window(ctx)
+    remember_current_window(ctx, true)
     rex.client.queue("client.tab.previous")
   end,
 }
@@ -103,7 +105,17 @@ rex.action{
   title = "Tmux: Go to Tab",
   args  = { index = "integer" },
   run   = function(ctx, args)
-    remember_current_window(ctx)
+    local view = rex.session.view{}
+    if view and view.windows then
+      local cur = find_current_window_id(ctx, view)
+      local target = view.windows[args.index]
+      if target and target.window_id ~= cur then
+        local sid = ctx.session_id or view.session_id
+        if sid and cur then
+          last_window_by_session[sid] = cur
+        end
+      end
+    end
     rex.client.queue("client.tab.goto", { index = args.index })
   end,
 }
@@ -128,19 +140,28 @@ rex.bind(prefix .. ">e", "pane.send_key", { key = prefix })
 rex.bind(prefix .. ">shift+/", "client.key_hints.show")
 rex.bind(prefix .. ">shift+r", "client.config.reload")
 
--- Tabs (tmux windows)
+-- Tabs (tmux windows) + track standard macOS tab shortcuts too
 rex.bind(prefix .. ">ctrl+c", "tmux_tab_new")
 rex.bind(prefix .. ">c", "tmux_tab_new")
+rex.bind("cmd+t", "tmux_tab_new")
+
 rex.bind(prefix .. ">ctrl+m", "tmux_tab_next")
 rex.bind(prefix .. ">ctrl+n", "tmux_tab_next")
 rex.bind(prefix .. ">n", "tmux_tab_next")
+rex.bind("ctrl+tab", "tmux_tab_next")
+rex.bind("shift+cmd+]", "tmux_tab_next")
+
 rex.bind(prefix .. ">ctrl+p", "tmux_tab_previous")
 rex.bind(prefix .. ">p", "tmux_tab_previous")
+rex.bind("ctrl+shift+tab", "tmux_tab_previous")
+rex.bind("shift+cmd+[", "tmux_tab_previous")
+
 rex.bind(prefix .. ">,", "client.tab.rename")
 rex.bind(prefix .. ">shift+7", "client.tab.close")
 
 for i = 1, 9 do
   rex.bind(prefix .. ">" .. tostring(i), "tmux_tab_goto", { index = i })
+  rex.bind("cmd+[Digit" .. tostring(i) .. "]", "tmux_tab_goto", { index = i })
 end
 
 -- Sessions
