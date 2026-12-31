@@ -6,13 +6,36 @@ local prefix = "ctrl+]"
 -- Track last active tab (window) per session for tmux-style `last-window` toggle
 local last_window_by_session = {}
 
+local function find_current_window_id(ctx, view)
+  if not view then return nil end
+  if ctx.block_id and view.windows then
+    for _, w in ipairs(view.windows) do
+      if w.focused_block_id == ctx.block_id then
+        return w.window_id
+      end
+      if w.layers then
+        for _, layer in ipairs(w.layers) do
+          if layer.blocks then
+            for _, b in ipairs(layer.blocks) do
+              if b.block_id == ctx.block_id then
+                return w.window_id
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return view.active_window_id
+end
+
 local function remember_current_window(ctx)
   local view = rex.session.view{}
-  if view and view.active_window_id then
-    local sid = ctx.session_id or view.session_id
-    if sid then
-      last_window_by_session[sid] = view.active_window_id
-    end
+  if not view then return nil end
+  local sid = ctx.session_id or view.session_id
+  local cur = find_current_window_id(ctx, view)
+  if sid and cur then
+    last_window_by_session[sid] = cur
   end
   return view
 end
@@ -22,24 +45,26 @@ rex.action{
   title = "Tmux: Last Tab",
   run   = function(ctx)
     local view = rex.session.view{}
-    if not view or not view.active_window_id then return end
+    if not view then return end
     local sid = ctx.session_id or view.session_id
-    local cur = view.active_window_id
+    local cur = find_current_window_id(ctx, view)
     local prev = sid and last_window_by_session[sid] or nil
 
-    local exists = false
+    local prev_index = nil
     if prev and prev ~= cur and view.windows then
-      for _, w in ipairs(view.windows) do
+      for i, w in ipairs(view.windows) do
         if w.window_id == prev then
-          exists = true
+          prev_index = i
           break
         end
       end
     end
 
-    if exists then
-      last_window_by_session[sid] = cur
-      rex.session.focus_window{ window_id = prev }
+    if prev_index then
+      if sid and cur then
+        last_window_by_session[sid] = cur
+      end
+      rex.client.queue("client.tab.goto", { index = prev_index })
     else
       rex.client.queue("client.navigate.back")
     end
@@ -60,7 +85,7 @@ rex.action{
   title = "Tmux: Next Tab",
   run   = function(ctx)
     remember_current_window(ctx)
-    rex.session.focus_next_window{ wrap = true }
+    rex.client.queue("client.tab.next")
   end,
 }
 
@@ -69,7 +94,7 @@ rex.action{
   title = "Tmux: Previous Tab",
   run   = function(ctx)
     remember_current_window(ctx)
-    rex.session.focus_previous_window{ wrap = true }
+    rex.client.queue("client.tab.previous")
   end,
 }
 
@@ -143,7 +168,7 @@ rex.bind(prefix .. ">shift+k", "tmux_resize", { direction = "up", amount = 5 })
 rex.bind(prefix .. ">shift+l", "tmux_resize", { direction = "right", amount = 5 })
 rex.bind(prefix .. ">r", "client.mode.enter", { name = "resize" })
 
--- While in resize mode, keep pressing H/J/K/L (or h/j/k/l) to resize; Esc / Enter / q to exit
+-- While in resize mode, keep pressing H/J/K/L (or h/j/k/l) to resize; Esc / Enter / Space / q to exit
 rex.bind("resize/shift+h", "pane.resize", { direction = "left", amount = 5 })
 rex.bind("resize/shift+j", "pane.resize", { direction = "down", amount = 5 })
 rex.bind("resize/shift+k", "pane.resize", { direction = "up", amount = 5 })
@@ -154,6 +179,7 @@ rex.bind("resize/k", "pane.resize", { direction = "up", amount = 5 })
 rex.bind("resize/l", "pane.resize", { direction = "right", amount = 5 })
 rex.bind("resize/=", "pane.balance")
 rex.bind("resize/enter", "client.mode.exit")
+rex.bind("resize/space", "client.mode.exit")
 rex.bind("resize/q", "client.mode.exit")
 
 -- Pane zoom, close, and vi copy mode
