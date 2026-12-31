@@ -60,3 +60,8 @@ if command -v eza >/dev/null 2>&1; then
   alias la='eza -a'
   alias lt='eza --tree --level=2'
 fi
+
+# Prompt (Starship)
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi
