@@ -3,3 +3,9 @@
 	email = yutarofortech@gmail.com
 [init]
 	defaultBranch = main
+[credential "https://github.com"]
+	helper =
+	helper = !"$HOME/.local/share/mise/shims/gh" auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !"$HOME/.local/share/mise/shims/gh" auth git-credential
