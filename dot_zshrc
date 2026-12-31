@@ -29,6 +29,11 @@ compinit
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
+# vim keybind in cli
+bindkey -v
+bindkey -M viins '^A'  beginning-of-line
+bindkey -M viins '^E'  end-of-line
+
 # mise
 if command -v mise >/dev/null 2>&1; then
   eval "$(mise activate zsh)"
