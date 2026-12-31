@@ -14,6 +14,7 @@ $golang\
 $rust\
 $python\
 $cmd_duration\
+$time\
 $line_break\
 $character"""
 
@@ -72,5 +73,11 @@ style = "yellow"
 
 [cmd_duration]
 min_time = 2_000
-format = "[$duration]($style)"
+format = "[$duration]($style) "
 style = "yellow"
+
+[time]
+disabled = false
+time_format = "%H:%M:%S"
+format = "[$time]($style)"
+style = "bright-black"
